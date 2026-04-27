@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Calorie Tracker</title>
+    <style>
+        /* Global Reset: This stops elements like buttons from breaking out of containers */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --primary: #ff6b6b;
+            --primary-hover: #fa5252;
+            --danger: #e03131;
+            --text-dark: #2b8a3e;
+            --text-main: #343a40;
+            --text-light: #868e96;
+            --card-bg: rgba(255, 255, 255, 0.95);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            /* A beautiful, modern warm gradient background */
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 2.5rem 2rem;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .total-calories {
+            text-align: center;
+            font-size: 3.5rem;
+            font-weight: 800;
+            /* Gradient text for the calorie number */
+            background: linear-gradient(to right, #ff6b6b 0%, #f06595 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2rem;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column; /* Stacks the inputs and button vertically */
+            gap: 15px;
+            margin-bottom: 2rem;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            padding: 14px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            outline: none;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            width: 100%;
+            background: #f8f9fa;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            background: #ffffff;
+        }
+
+        input[type="text"] { flex: 2; }
+        input[type="number"] { flex: 1; }
+
+        button.add-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: bold;
+            transition: transform 0.1s, background 0.2s;
+            width: 100%;
+            box-shadow: 0 4px 10px rgba(255, 107, 107, 0.3);
+        }
+
+        button.add-btn:hover { background: var(--primary-hover); }
+        button.add-btn:active { transform: scale(0.98); }
+
+        ul {
+            list-style: none;
+            max-height: 250px;
+            overflow-y: auto; /* Adds a scrollbar if you add too many foods */
+            padding-right: 5px;
+        }
+
+        /* Custom scrollbar for the food list */
+        ul::-webkit-scrollbar { width: 6px; }
+        ul::-webkit-scrollbar-thumb { background: #dee2e6; border-radius: 10px; }
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: #ffffff;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            border: 1px solid #f1f3f5;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            transition: transform 0.2s;
+        }
+
+        li:hover { transform: translateX(5px); }
+
+        .food-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .food-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .food-cal {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-top: 3px;
+        }
+
+        .delete-btn {
+            background: transparent;
+            color: var(--text-light);
+            border: none;
+            padding: 8px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+
+        .delete-btn:hover {
+            color: var(--danger);
+            background: #ffe3e3;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Calories Consumed</h1>
+        <div class="total-calories" id="totalDisplay">0</div>
+
+        <form id="foodForm">
+            <div class="input-group">
+                <input type="text" id="foodName" placeholder="E.g., Banana" required>
+                <input type="number" id="foodCalories" placeholder="Kcal" required>
+            </div>
+            <button type="submit" class="add-btn">Add Food</button>
+        </form>
+
+        <ul id="foodList">
+            </ul>
+    </div>
+
+    <script>
+        const form = document.getElementById('foodForm');
+        const foodList = document.getElementById('foodList');
+        const totalDisplay = document.getElementById('totalDisplay');
+
+        // Fetch and display foods
+        async function fetchFoods() {
+            try {
+                const res = await fetch('/api/foods');
+                const foods = await res.json();
+                renderFoods(foods);
+            } catch (error) {
+                console.error("Error fetching foods:", error);
+            }
+        }
+
+        // Handle form submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('foodName').value;
+            const calories = document.getElementById('foodCalories').value;
+
+            try {
+                await fetch('/api/foods', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, calories })
+                });
+
+                form.reset();
+                fetchFoods(); // Force a fresh grab from the server
+            } catch (error) {
+                console.error("Error adding food:", error);
+            }
+        });
+
+        // Handle deletion
+        async function deleteFood(id) {
+            try {
+                await fetch(`/api/foods/${id}`, { method: 'DELETE' });
+                fetchFoods(); // Force a fresh grab from the server
+            } catch (error) {
+                console.error("Error deleting food:", error);
+            }
+        }
+
+        // Render UI and calculate strict numbers
+        function renderFoods(foods) {
+            foodList.innerHTML = '';
+            let total = 0;
+
+            foods.forEach(food => {
+                // Ensure JavaScript treats it as a number, not a string
+                total += Number(food.calories);
+
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <div class="food-info">
+                        <span class="food-name">${food.name}</span>
+                        <span class="food-cal">${food.calories} kcal</span>
+                    </div>
+                    <button class="delete-btn" onclick="deleteFood(${food.id})">✖</button>
+                `;
+                foodList.appendChild(li);
+            });
+
+            // Update display with formatting (e.g., 1,000 instead of 1000)
+            totalDisplay.innerText = total.toLocaleString();
+        }
+
+        // Load initially
+        fetchFoods();
+    </script>
+</body>
+</html>
